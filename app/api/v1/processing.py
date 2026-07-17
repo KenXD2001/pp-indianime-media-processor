@@ -1,40 +1,52 @@
-from fastapi import APIRouter, HTTPException, BackgroundTasks
-from app.models.schemas import (
-    ProcessVideoRequest,
-    ProcessVideoResponse,
-    JobStatusResponse,
-)
-from app.models.processing import ProcessingJob, ProcessingStatus
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Depends
+from typing import Optional
+import logging
+import asyncio
+import time
+
 from app.config import settings
+from app.models.schemas import ProcessVideoRequest, ProcessVideoResponse, JobStatusResponse
+from app.stores.job_queue import job_queue, ProcessingJob, JobStatus
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-jobs: dict[str, ProcessingJob] = {}
+
+def get_task_runner():
+    from app.task_runner import process_video_task
+    return process_video_task
 
 
 @router.post("/process", response_model=ProcessVideoResponse)
 async def process_video(
     request: ProcessVideoRequest,
     background_tasks: BackgroundTasks,
+    task_runner=Depends(get_task_runner),
 ):
-    if request.job_id in jobs:
-        existing_job = jobs[request.job_id]
-        if existing_job.status == ProcessingStatus.PROCESSING:
+    existing_job = job_queue.get_job(request.job_id)
+    if existing_job:
+        if existing_job.status == JobStatus.PROCESSING:
             return ProcessVideoResponse(
                 job_id=request.job_id,
                 status="already_processing",
                 message="Job is already being processed",
             )
+        else:
+            job_queue.remove_job(request.job_id)
 
-    job = ProcessingJob(
+    job_queue.add_job(
         job_id=request.job_id,
         episode_id=request.episode_id,
         video_url=request.video_url,
         callback_url=request.callback_url,
+        priority=request.priority,
     )
-    jobs[request.job_id] = job
 
-    background_tasks.add_task(process_video_task, job)
+    job = job_queue.get_job(request.job_id)
+    background_tasks.add_task(task_runner, job)
+
+    logger.info(f"Job queued: {request.job_id} for episode {request.episode_id}")
 
     return ProcessVideoResponse(
         job_id=request.job_id,
@@ -43,86 +55,47 @@ async def process_video(
     )
 
 
+def finish_process_video_signature():
+    pass
+
+
 @router.get("/jobs/{job_id}", response_model=JobStatusResponse)
 async def get_job_status(job_id: str):
-    if job_id not in jobs:
+    job = job_queue.get_job(job_id)
+    if not job:
         raise HTTPException(status_code=404, detail="Job not found")
 
-    job = jobs[job_id]
     return JobStatusResponse(
         job_id=job.job_id,
+        episode_id=job.episode_id,
         status=job.status.value,
+        attempts=job.attempts,
+        error_message=job.error_message,
+        started_at=job.started_at,
+        completed_at=job.completed_at,
         output_files=job.output_files if job.output_files else None,
     )
 
 
 @router.get("/jobs")
 async def list_jobs():
+    jobs = job_queue.list_jobs()
     return {
         "jobs": [
             {
-                "job_id": job.job_id,
-                "episode_id": job.episode_id,
-                "status": job.status.value,
+                "job_id": j.job_id,
+                "episode_id": j.episode_id,
+                "status": j.status.value,
             }
-            for job in jobs.values()
+            for j in jobs
         ]
     }
 
 
-async def process_video_task(job: ProcessingJob):
-    import logging
-    from app.ffmpeg.processor import ffmpeg_processor
-    from app.storage.s3 import storage_service
-    from app.utils.main_server import main_server_client
-
-    logger = logging.getLogger(__name__)
-
-    try:
-        job.status = ProcessingStatus.PROCESSING
-        await main_server_client.update_episode_status(job.episode_id, "PROCESSING")
-
-        logger.info(f"Starting processing for job {job.job_id}")
-
-        temp_dir = f"{settings.TEMP_DIR}/{job.job_id}"
-        input_path = f"{temp_dir}/original.mp4"
-
-        storage_service.download_file(job.video_url, input_path)
-
-        output_dir = f"{temp_dir}/processed"
-        hls_files = ffmpeg_processor.generate_hls(input_path, output_dir)
-
-        thumbnail_path = f"{temp_dir}/thumbnail.jpg"
-        ffmpeg_processor.generate_thumbnail(input_path, thumbnail_path)
-
-        preview_dir = f"{temp_dir}/previews"
-        preview_files = ffmpeg_processor.generate_previews(input_path, preview_dir)
-
-        uploaded_files = {}
-        for quality, file_path in hls_files.items():
-            remote_key = f"processed/{job.episode_id}/{quality}"
-            url = storage_service.upload_file(file_path, remote_key)
-            uploaded_files[quality] = url
-
-        thumbnail_key = f"thumbnails/{job.episode_id}/thumbnail.jpg"
-        uploaded_files["thumbnail"] = storage_service.upload_file(
-            thumbnail_path, thumbnail_key
-        )
-
-        for i, preview_path in enumerate(preview_files):
-            preview_key = f"previews/{job.episode_id}/preview_{i + 1:03d}.jpg"
-            storage_service.upload_file(preview_path, preview_key)
-
-        job.output_files = uploaded_files
-        job.status = ProcessingStatus.COMPLETED
-
-        await main_server_client.update_episode_status(
-            job.episode_id, "COMPLETED", uploaded_files
-        )
-
-        logger.info(f"Completed processing for job {job.job_id}")
-
-    except Exception as e:
-        logger.error(f"Failed to process job {job.job_id}: {e}")
-        job.status = ProcessingStatus.FAILED
-        await main_server_client.update_episode_status(job.episode_id, "FAILED")
+@router.get("/stats")
+async def job_stats():
+    stats = job_queue.get_stats()
+    return {
+        "timestamp": time.time(),
+        **stats,
+    }

@@ -1,0 +1,25 @@
+2026-07-17 16:05:09,646 - uvicorn.error - INFO - Started server process [2335453]
+2026-07-17 16:05:09,647 - uvicorn.error - INFO - Waiting for application startup.
+2026-07-17 16:05:09,647 - app.main - INFO - Starting PP Indianime Media Processor v1.0.0
+2026-07-17 16:05:10,119 - app.ffmpeg.processor - INFO - Falling back to libx264 (software encoder)
+2026-07-17 16:05:10,212 - app.main - INFO - FFmpeg available
+2026-07-17 16:05:10,213 - app.main - INFO - Temp dir: /home/kenxd/Desktop/PERSONAL/PROJECTSs/INDIANIME PROJECT/pp-indianime-media-processor/temp-op | Disk usage: 63.9%
+2026-07-17 16:05:10,213 - app.main - INFO - Media processor ready
+2026-07-17 16:05:10,213 - uvicorn.error - INFO - Application startup complete.
+2026-07-17 16:05:53,683 - app.storage.s3 - INFO - S3 client initialized: endpoint=http://10.5.49.206:4569/ bucket=indianime-s3-bucket-demo
+2026-07-17 16:05:53,737 - app.stores.job_queue - INFO - Job 2dc71930-0db3-4ca8-9f1d-c107dd5e6143 added for episode d82ede67-ab14-4392-b1f4-f99968f04d4c
+2026-07-17 16:05:53,737 - app.api.v1.processing - INFO - Job queued: 2dc71930-0db3-4ca8-9f1d-c107dd5e6143 for episode d82ede67-ab14-4392-b1f4-f99968f04d4c
+2026-07-17 16:05:53,739 - app.utils.disk_manager - INFO - Temp directory ready: /home/kenxd/Desktop/PERSONAL/PROJECTSs/INDIANIME PROJECT/pp-indianime-media-processor/temp-op
+2026-07-17 16:05:53,876 - httpx - INFO - HTTP Request: PUT http://10.5.49.206:8081/api/v1/episodes/d82ede67-ab14-4392-b1f4-f99968f04d4c/status "HTTP/1.1 200 OK"
+2026-07-17 16:05:53,877 - app.utils.main_server - INFO - Updated episode d82ede67-ab14-4392-b1f4-f99968f04d4c status to PROCESSING
+2026-07-17 16:05:53,878 - app.task_runner - INFO - Processing job 2dc71930-0db3-4ca8-9f1d-c107dd5e6143 for episode d82ede67-ab14-4392-b1f4-f99968f04d4c
+2026-07-17 16:05:53,878 - app.task_runner - INFO - Downloading from S3 key: original/fcc7d648-afd8-4a29-81ba-47ee8dd91305.mkv
+2026-07-17 16:05:53,878 - app.storage.s3 - INFO - Downloading s3://indianime-s3-bucket-demo/original/fcc7d648-afd8-4a29-81ba-47ee8dd91305.mkv to /home/kenxd/Desktop/PERSONAL/PROJECTSs/INDIANIME PROJECT/pp-indianime-media-processor/temp-op/job_2dc71930-0db3-4ca8-9f1d-c107dd5e6143/original.mp4
+2026-07-17 16:06:16,399 - app.storage.s3 - INFO - Downloaded: /home/kenxd/Desktop/PERSONAL/PROJECTSs/INDIANIME PROJECT/pp-indianime-media-processor/temp-op/job_2dc71930-0db3-4ca8-9f1d-c107dd5e6143/original.mp4
+2026-07-17 16:06:16,400 - app.task_runner - INFO - Downloaded original/fcc7d648-afd8-4a29-81ba-47ee8dd91305.mkv to /home/kenxd/Desktop/PERSONAL/PROJECTSs/INDIANIME PROJECT/pp-indianime-media-processor/temp-op/job_2dc71930-0db3-4ca8-9f1d-c107dd5e6143/original.mp4
+2026-07-17 16:06:16,969 - app.ffmpeg.processor - INFO - Falling back to libx264 (software encoder)
+2026-07-17 16:06:17,270 - app.ffmpeg.processor - INFO - Source: 1920x1080 hevc 1452s | Encoder: libx264
+2026-07-17 16:06:17,270 - app.ffmpeg.processor - INFO - Generating HLS for 360p (640x360) | source duration: 1452s
+2026-07-17 16:07:44,805 - app.ffmpeg.processor - INFO - [PROGRESS] 360p:  17.2% speed=2.88x fps=0.0
+2026-07-17 16:12:06,254 - app.ffmpeg.processor - INFO - [PROGRESS] 360p:  42.0% speed=1.75x fps=0.0
+2026-07-17 16:12:51,344 - app.ffmpeg.processor - INFO - [PROGRESS] 360p:  52.9% speed=1.95x fps=0.0
